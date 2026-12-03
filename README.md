@@ -457,7 +457,7 @@ With `ENGAGE_EMAIL_PROVIDER=aicountly_email` every mail that goes through `Email
 `Gateways\Mailer`) is sent **only** to `POST {AICOUNTLY_EMAIL_API_BASE_URL}/service/deliveries`
 (`Libraries/Email/AicountlyEmailTransport`), as Engage itself (`X-Service-Key`, no actor):
 
-- **Category**: `transactional` (From `no-reply@aicountly.io`; `ENGAGE_MAIL_FROM` becomes the Reply-To),
+- **Category**: `transactional` (From `no-reply@aicountly.net`; `ENGAGE_MAIL_FROM` becomes the Reply-To),
   or `business` when the caller passes `cmp_id` + `from_domain` (+ `from_local_part`) — a company's own
   mail from one of its verified domains. Engage never sends `marketing`.
 - **Idempotency-Key**: `engage.<caller key>` (seller mail: `engage.seller-otp-<id>` etc.), else a hash of

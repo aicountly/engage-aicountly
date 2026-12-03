@@ -16,7 +16,7 @@ use App\Services\Email\EmailDeliveryLedger;
  *
  * Category (Engage may send transactional and business only):
  *   opts category, else "business" when opts cmp_id and from_domain are given, else "transactional".
- *   transactional  From is no-reply@aicountly.io (set by the Email API; from_email is ignored)
+ *   transactional  From is no-reply@aicountly.net (set by the Email API; from_email is ignored)
  *   business       From is from_local_part@from_domain, from_domain one of cmp_id's verified domains
  *
  * Idempotency-Key: opts idempotency_key ("engage." + the key, hashed when it does not fit the API's
