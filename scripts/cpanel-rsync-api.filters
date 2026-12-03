@@ -10,9 +10,10 @@ P .env
 
 # Preserve server runtime data across --delete deploys
 P writable/.engage_seed_complete
-P writable/cache/
-P writable/logs/
-P writable/session/
-P writable/uploads/
+P writable/ops/***
+P writable/cache/***
+P writable/logs/***
+P writable/session/***
+P writable/uploads/***
 # Seller KYC documents (encrypted) when ENGAGE_SELLER_DOCS_PATH is left at its default
-P writable/seller-kyc/
+P writable/seller-kyc/***
