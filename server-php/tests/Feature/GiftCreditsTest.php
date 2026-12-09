@@ -136,6 +136,29 @@ final class GiftCreditsTest extends LicensingTestCase
         $this->assertStringContainsString('HTTP 404', (string) $row['last_error']);
         $this->assertTrue(strtotime((string) $row['next_attempt_at']) > time(), 'retried later, not at once');
         $this->assertSame('retrying', $this->gift($g['id'])['state']);
+        $this->assertNotNull($row['failing_since'], 'the first failed try starts the run');
+
+        // The list says when the failing began, when the last try was and when the next one is due (ISO, with offset).
+        $view = $this->gift($g['id']);
+        $this->assertSame(1, $view['attempts']);
+        foreach (['failing_since', 'last_attempt_at', 'next_attempt_at'] as $k) {
+            $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/', (string) $view[$k], $k);
+        }
+        $this->assertGreaterThan(strtotime($view['last_attempt_at']), strtotime($view['next_attempt_at']));
+
+        // A second failure keeps when the run began; a delivery ends it.
+        $since = $row['failing_since'];
+        $this->db()->query('UPDATE engage_token_grants SET next_attempt_at = NOW() WHERE id = ?', [$g['id']]);
+        $this->drain([new Response(503, [], 'busy')], $history);
+        $row = $this->db()->table('engage_token_grants')->where('id', $g['id'])->get()->getRowArray();
+        $this->assertSame([2, $since], [(int) $row['attempts'], $row['failing_since']]);
+
+        $this->db()->query('UPDATE engage_token_grants SET next_attempt_at = NOW() WHERE id = ?', [$g['id']]);
+        $this->drain([self::giftAnswer()], $history);
+        $row = $this->db()->table('engage_token_grants')->where('id', $g['id'])->get()->getRowArray();
+        $this->assertSame(['delivered', null], [$row['status'], $row['failing_since']]);
+        $view = $this->gift($g['id']);
+        $this->assertSame([null, null, null], [$view['failing_since'], $view['last_attempt_at'], $view['next_attempt_at']]);
     }
 
     public function testASuccessThatIsNotPulsesGiftAnswerIsNotADelivery(): void
@@ -207,13 +230,16 @@ final class GiftCreditsTest extends LicensingTestCase
         $r = $this->asStaff($token, 'post', "v1/gift-credits/{$g['id']}/requeue");
         $this->assertSame(409, $this->code($r), 'a queued gift is not sent twice');
 
-        $this->db()->query("UPDATE engage_token_grants SET status = 'dead', attempts = 12, last_error = 'HTTP 404' WHERE id = ?", [$g['id']]);
-        $this->assertSame('stopped', $this->gift($g['id'])['state']);
+        $this->db()->query("UPDATE engage_token_grants SET status = 'dead', attempts = 12, last_error = 'HTTP 404', failing_since = NOW() - INTERVAL '1 day' WHERE id = ?", [$g['id']]);
+        $stopped = $this->gift($g['id']);
+        $this->assertSame('stopped', $stopped['state']);
+        $this->assertNotNull($stopped['failing_since']);
+        $this->assertNull($stopped['next_attempt_at'], 'a stopped gift has no next try');
 
         $r = $this->asStaff($token, 'post', "v1/gift-credits/{$g['id']}/requeue");
         $this->assertSame(200, $this->code($r), (string) $r->response()->getBody());
         $row = $this->db()->table('engage_token_grants')->where('id', $g['id'])->get()->getRowArray();
-        $this->assertSame(['pending', 0, null], [$row['status'], (int) $row['attempts'], $row['last_error']]);
+        $this->assertSame(['pending', 0, null, null], [$row['status'], (int) $row['attempts'], $row['last_error'], $row['failing_since']]);
 
         $this->assertSame(404, $this->code($this->asStaff($token, 'post', 'v1/gift-credits/999999/requeue')));
     }

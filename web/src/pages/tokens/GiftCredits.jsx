@@ -8,7 +8,7 @@ import Drawer from '../../components/Drawer.jsx'
 import { ErrorNote, describeError } from '../../components/LicensingBits.jsx'
 import { useAuth } from '../../lib/auth.jsx'
 import { TONE_CLASSES } from '../../lib/licensing.js'
-import { GIFT_PRESETS, GIFT_STATES, TOKEN_ADMIN, indianNumber, tokensFromText } from '../../lib/tokens.js'
+import { GIFT_PRESETS, GIFT_STATES, TOKEN_ADMIN, giftRetryLines, indianNumber, tokensFromText } from '../../lib/tokens.js'
 
 const pickRows = (r) => r.data?.data?.items || r.data?.data || []
 
@@ -65,7 +65,8 @@ export default function GiftCredits() {
           { key: 'reason', header: 'Reason', render: (g) => <span className="text-xs">{g.reason}</span> },
           { key: 'state', header: 'Status', render: (g) => <div>
             <GiftStateBadge state={g.state} />
-            {g.state === 'retrying' || g.state === 'stopped' ? <div className="text-xs text-neutral-500 mt-0.5" title={g.last_error || ''}>{(g.last_error || '').slice(0, 60)}</div> : null}
+            {giftRetryLines(g).map((line) => <div key={line} className="text-xs text-neutral-600 mt-0.5">{line}</div>)}
+            {g.state === 'retrying' || g.state === 'stopped' ? <div className="text-xs text-neutral-500 mt-0.5" title={g.last_error || ''}>Last error: {(g.last_error || '').slice(0, 80)}</div> : null}
           </div> },
           ...(canGive ? [{ key: 'actions', header: '', align: 'right', render: (g) => g.state === 'stopped' ? (
             <button className="engage-btn-secondary text-xs" disabled={requeue.isPending} onClick={() => requeue.mutate(g.id)}>Retry</button>
@@ -74,7 +75,9 @@ export default function GiftCredits() {
       />
       <p className="mt-2 text-xs text-neutral-500">
         Queued gifts reach AI Pulse within a minute. If Pulse refuses or cannot be reached the gift is retried, less often
-        each time; after about a day of failures it stops and can be sent again with Retry once the cause is fixed.
+        each time (1, 2, 4, 8 … minutes, then about every 4 hours); the Status column shows the failed tries, the last try
+        and the next one, in IST. After about a day of failures it stops and can be sent again with Retry once the cause
+        is fixed. This page refreshes itself every 30 seconds while a gift is on its way.
       </p>
 
       {giving ? <GiveCreditsDrawer open onClose={() => setGiving(false)} onGiven={() => { setGiving(false); qc.invalidateQueries({ queryKey: ['gift-credits'] }) }} /> : null}

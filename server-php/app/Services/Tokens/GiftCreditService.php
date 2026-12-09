@@ -103,7 +103,7 @@ final class GiftCreditService
         $db = $this->db();
         $db->query(
             "UPDATE engage_token_grants
-                SET status = 'pending', attempts = 0, next_attempt_at = NOW(), last_error = NULL, updated_at = NOW()
+                SET status = 'pending', attempts = 0, next_attempt_at = NOW(), last_error = NULL, failing_since = NULL, updated_at = NOW()
               WHERE id = ? AND origin = ? AND status IN ('failed','dead')",
             [$id, self::ORIGIN]
         );
@@ -188,11 +188,28 @@ final class GiftCreditService
             'state'            => $state,
             'attempts'         => $attempts,
             'last_error'       => $r['last_error'],
-            'next_attempt_at'  => $r['next_attempt_at'],
-            'delivered_at'     => $r['delivered_at'],
+            // Failed tries in the current run: when they began, when the last one was, when the next one is due.
+            // Times are ISO 8601 with the offset, so the browser can show them in IST.
+            'failing_since'    => in_array($state, ['retrying', 'stopped'], true) ? self::iso($r['failing_since'] ?? $r['created_at']) : null,
+            'last_attempt_at'  => in_array($state, ['retrying', 'stopped'], true) ? self::iso($r['updated_at'] ?? null) : null,
+            'next_attempt_at'  => in_array($state, ['queued', 'retrying'], true) ? self::iso($r['next_attempt_at']) : null,
+            'delivered_at'     => self::iso($r['delivered_at']),
             'created_by_email' => $r['created_by_email'] ?? null,
             'created_at'       => $r['created_at'],
         ];
+    }
+
+    /** A database time as ISO 8601 with its offset (e.g. 2026-12-09T05:52:12+00:00); null stays null. */
+    private static function iso(mixed $v): ?string
+    {
+        if ($v === null || $v === '') {
+            return null;
+        }
+        try {
+            return (new \DateTimeImmutable((string) $v))->format(DATE_ATOM);
+        } catch (\Exception) {
+            return (string) $v;
+        }
     }
 
     // ------------------------------------------------------------------ rules

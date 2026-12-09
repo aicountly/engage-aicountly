@@ -133,7 +133,7 @@ final class TokenGrantPusher
                 // success, not a problem — it is exactly what idempotency is for.
                 $this->db()->query(
                     "UPDATE engage_token_grants SET status = 'delivered', delivered_at = NOW(), attempts = attempts + 1,
-                            last_error = NULL, updated_at = NOW() WHERE id = ?",
+                            last_error = NULL, failing_since = NULL, updated_at = NOW() WHERE id = ?",
                     [(int) $g['id']]
                 );
                 // Only now is it true that the tokens are in the customer's wallet, so only
@@ -164,7 +164,7 @@ final class TokenGrantPusher
 
         $this->db()->query(
             'UPDATE engage_token_grants
-                SET status = ?, attempts = ?, last_error = ?, next_attempt_at = NOW() + (? || \' seconds\')::interval, updated_at = NOW()
+                SET status = ?, attempts = ?, last_error = ?, failing_since = COALESCE(failing_since, NOW()), next_attempt_at = NOW() + (? || \' seconds\')::interval, updated_at = NOW()
               WHERE id = ?',
             [$dead ? 'dead' : 'pending', $attempts, mb_substr($error, 0, 500), $delay, (int) $g['id']]
         );
@@ -258,7 +258,7 @@ final class TokenGrantPusher
     public function requeue(int $id): bool
     {
         $this->db()->query(
-            "UPDATE engage_token_grants SET status = 'pending', attempts = 0, next_attempt_at = NOW(), last_error = NULL, updated_at = NOW()
+            "UPDATE engage_token_grants SET status = 'pending', attempts = 0, next_attempt_at = NOW(), last_error = NULL, failing_since = NULL, updated_at = NOW()
               WHERE id = ? AND status = 'dead'",
             [$id]
         );
