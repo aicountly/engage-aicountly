@@ -52,7 +52,7 @@ final class TokenGrantPusher
      */
     public function drain(int $limit = 200): array
     {
-        $base = rtrim((string) env('PULSE_API_BASE_URL', ''), '/');
+        $base = PulseBaseUrl::get();
         $keyId = (string) env('ENGAGE_OUTBOUND_PULSE_KEY_ID', '');
         $secret = (string) env('ENGAGE_OUTBOUND_PULSE_SECRET', '');
         $environment = (string) env('ENGAGE_S2S_ENVIRONMENT', 'production');

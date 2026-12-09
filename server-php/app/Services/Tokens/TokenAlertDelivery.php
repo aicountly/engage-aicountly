@@ -48,7 +48,7 @@ final class TokenAlertDelivery
     /** @return array{collected:int, sent:int, skipped:int, configured:bool, error:?string} */
     public function run(int $limit = 200): array
     {
-        $base = rtrim((string) env('PULSE_API_BASE_URL', ''), '/');
+        $base = PulseBaseUrl::get();
         $keyId = (string) env('ENGAGE_OUTBOUND_PULSE_KEY_ID', '');
         $secret = (string) env('ENGAGE_OUTBOUND_PULSE_SECRET', '');
         $env = (string) env('ENGAGE_S2S_ENVIRONMENT', 'production');
