@@ -392,6 +392,13 @@ $routes->group('v1', static function ($routes) {
         $routes->post('token-rates/(:num)/activate',  $T . 'activate/$1', $tokenAdmin);
         $routes->post('token-rates/(:num)/retire',    $T . 'retire/$1', $tokenAdmin);
 
+        // Gift credits (docs/TOKEN_CONVERSIONS.md §10.5): AI credits given free to a customer's workspace or one
+        // company, delivered to AI Pulse by engage:token-grants-push. Same view / admin split as token rates.
+        $G = 'Api\\V1\\Tokens\\GiftCreditsController::';
+        $routes->get('gift-credits',                  $G . 'index', $tokenView);
+        $routes->post('gift-credits',                 $G . 'create', $tokenAdmin);
+        $routes->post('gift-credits/(:num)/requeue',  $G . 'requeue/$1', $tokenAdmin);
+
         // Coupons and quotes (docs/COUPONS.md). View / export: super_admin | sales_manager | seller_manager;
         // create / edit / activate / pause / retire / generate / quote / release / reverse: super_admin | sales_manager.
         $couponView  = ['filter' => 'role:super_admin,sales_manager,seller_manager'];

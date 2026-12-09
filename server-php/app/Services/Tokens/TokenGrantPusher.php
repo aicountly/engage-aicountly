@@ -21,10 +21,17 @@ use GuzzleHttp\Exception\GuzzleException;
  * and stops being retried — at that point something is wrong that retrying will not fix, and
  * a human needs to look rather than the job spinning forever. A dead grant is still a row
  * naming a customer who is owed tokens; nothing is lost, it is waiting.
+ *
+ * Gift credits (origin gift, docs/TOKEN_CONVERSIONS.md §10.5) go to their own path,
+ * POST /v1/inbound/engage/gift-grants, with the same body and the same key. Pulse keeps them in
+ * a gift bucket, spent after paid credits and before the free daily quota. A Pulse that does not
+ * know gifts answers 404 there, which is an ordinary failure retried with the same back-off — a
+ * gift is never filed as paid credit — and a 2xx counts only when Pulse says `kind: gift`.
  */
 final class TokenGrantPusher
 {
     public const PATH = '/v1/inbound/engage/token-grants';
+    public const GIFT_PATH = '/v1/inbound/engage/gift-grants';
     public const MAX_ATTEMPTS = 12;
 
     public function __construct(
@@ -100,15 +107,27 @@ final class TokenGrantPusher
         }
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
 
-        $headers = AicS2sSignature::headers('engage', $keyId, $secret, $environment, 'POST', self::PATH, '', $body, 'service');
+        // A gift has its own Pulse path (see the class note): signed for that path, sent there.
+        $gift = (string) $g['origin'] === GiftCreditService::ORIGIN;
+        $path = $gift ? self::GIFT_PATH : self::PATH;
+        $headers = AicS2sSignature::headers('engage', $keyId, $secret, $environment, 'POST', $path, '', $body, 'service');
 
         try {
-            $res = ($this->http ?? new Client(['timeout' => 15]))->request('POST', $base . '/api' . self::PATH, [
+            $res = ($this->http ?? new Client(['timeout' => 15]))->request('POST', $base . '/api' . $path, [
                 'headers'     => $headers + ['Content-Type' => 'application/json'],
                 'body'        => $body,
                 'http_errors' => false,
             ]);
             $status = $res->getStatusCode();
+            $answer = json_decode((string) $res->getBody(), true);
+            $data = is_array($answer) ? ($answer['data'] ?? $answer) : [];
+            if ($gift && $status >= 200 && $status < 300 && (! is_array($data) || ($data['kind'] ?? null) !== GiftCreditService::ORIGIN)) {
+                // Anything but Pulse's own gift answer (a fallback page, a proxy) is not proof the gift is in the
+                // gift bucket: keep it queued.
+                $this->retry($g, "HTTP {$status}: Pulse did not confirm a gift");
+
+                return false;
+            }
             if ($status >= 200 && $status < 300) {
                 // Pulse answers duplicate:true for a grant it already credited. That is a
                 // success, not a problem — it is exactly what idempotency is for.
@@ -120,14 +139,11 @@ final class TokenGrantPusher
                 // Only now is it true that the tokens are in the customer's wallet, so only
                 // now is it honest to say so. Telling them at redemption would mean telling
                 // them before Pulse had the grant. Pulse says what the bucket holds now.
-                $answer = json_decode((string) $res->getBody(), true);
-                $data = is_array($answer) ? ($answer['data'] ?? $answer) : [];
                 $this->tellTheCustomer($g, is_array($data) && isset($data['bucket_tokens']) && is_numeric($data['bucket_tokens']) ? (int) $data['bucket_tokens'] : null);
 
                 return true;
             }
-            $json = json_decode((string) $res->getBody(), true);
-            $why = is_array($json) ? (string) ($json['message'] ?? $json['code'] ?? '') : '';
+            $why = is_array($answer) ? (string) ($answer['message'] ?? $answer['code'] ?? '') : '';
             $this->retry($g, "HTTP {$status}" . ($why !== '' ? ": {$why}" : ''));
 
             return false;
@@ -171,6 +187,8 @@ final class TokenGrantPusher
 
             return;
         }
+        // Goodwill and gift credits send nothing yet: Console has no "gift credits added" trigger. The credits are in
+        // the customer's wallet either way.
         if ((string) $g['origin'] !== 'voucher') {
             return;
         }

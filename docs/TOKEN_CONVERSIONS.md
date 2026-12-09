@@ -235,6 +235,31 @@ It also states the contrast the decision rests on: the same credit **bought** wo
 ₹1,000 taxable + ₹180 GST = **₹1,180 collected**; as a voucher it is a free supply with no
 invoice and no GST.
 
+### 10.5 Gift credits
+
+**Credits → Gift credits** lets staff give a customer AI credits free of charge, for their whole
+workspace (every company they own) or for one company. Give and Retry: super_admin |
+sales_manager; view: also seller_manager (`GET|POST v1/gift-credits`,
+`POST v1/gift-credits/{id}/requeue`).
+
+- **Whose credits.** Credits belong to the account owner (the my.aicountly holder). AI Pulse
+  files every credit under the holder of the company a call is made in, so a gift for a company
+  names that company's owner and the company id; the owner's staff spend it there. A gift to an
+  employee's own uuid would sit in the employee's own workspace, unused in the employer's companies.
+- **Order of spending (AI Pulse).** Paid credits first (the plan allowance, then company credits,
+  then workspace credits), then **gift credits**, then the free daily quota. While a customer
+  has gift credits left the free quota is not shown and not used.
+- **Delivery.** A gift is a row in `engage_token_grants` with `origin = gift` and a
+  `GIFT:<n>` grant_ref, delivered by the same every-minute job to its own Pulse path,
+  `POST /v1/inbound/engage/gift-grants` (same body, same key, signed for that path). Pulse
+  answers with `kind: gift` and the gift bucket's balance; only that answer counts as delivered.
+- **Deploy order.** AI Pulse with gift credits goes first. Until then Pulse answers 404 on the
+  gift path, which is an ordinary failure: the gift waits and is retried with the usual back-off,
+  and is never filed as paid credit. After about a day of failures it stops (`dead`) and the page's
+  **Retry** puts it back.
+- The customer is not e-mailed yet: Console has no "gift credits added" trigger. The credits are
+  in their wallet either way.
+
 ---
 
 ## 11. Telling the customer
