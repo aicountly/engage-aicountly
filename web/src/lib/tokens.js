@@ -40,3 +40,27 @@ export function rupees(paise) {
   const n = Number(paise)
   return Number.isFinite(n) ? (n / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' }) : ''
 }
+
+// Gift credits (docs/TOKEN_CONVERSIONS.md §10.5): AI credits given free to a customer's workspace or one company.
+// AI Pulse spends them after paid credits and before the free daily quota.
+export const GIFT_STATES = {
+  queued: { label: 'Queued', tone: 'info' },
+  retrying: { label: 'Retrying', tone: 'warning' },
+  delivered: { label: 'Delivered', tone: 'success' },
+  stopped: { label: 'Stopped', tone: 'danger' },
+}
+
+/** A few common gifts, in tokens. */
+export const GIFT_PRESETS = [100000, 1000000, 10000000]
+
+/** 1000000 → "10,00,000" (Indian grouping, as staff and customers read it). */
+export function indianNumber(n) {
+  const v = Number(n)
+  return Number.isFinite(v) ? v.toLocaleString('en-IN') : ''
+}
+
+/** "10,00,000" / "1 000 000" → 1000000; anything that is not a whole number → null. */
+export function tokensFromText(text) {
+  const s = String(text ?? '').replace(/[\s,_]/g, '')
+  return /^\d{1,12}$/.test(s) ? Number(s) : null
+}

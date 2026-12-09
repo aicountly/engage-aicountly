@@ -78,6 +78,7 @@ const groups = [
     title: 'Credits',
     items: [
       { to: '/token-conversions', label: 'Token conversions', roles: TOKEN_VIEW },
+      { to: '/gift-credits', label: 'Gift credits', roles: TOKEN_VIEW },
       { to: '/credit-ledger', label: 'Credit ledger' },
     ],
   },
