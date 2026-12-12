@@ -6,7 +6,7 @@ import PageHeader from '../../components/PageHeader.jsx'
 import DataTable from '../../components/DataTable.jsx'
 import { useAuth } from '../../lib/auth.jsx'
 import { TONE_CLASSES } from '../../lib/licensing.js'
-import { RATE_TONES, TOKEN_ADMIN, multiplierText, rupees, sourceText } from '../../lib/tokens.js'
+import { RATE_TONES, TIERS, TOKEN_ADMIN, multiplierText, rupees, sourceText } from '../../lib/tokens.js'
 import TokenRateForm from './TokenRateForm.jsx'
 import TokenPricingForm from './TokenPricingForm.jsx'
 
@@ -89,7 +89,7 @@ export default function TokenConversions() {
             <div><div className="text-xs text-neutral-500">GST</div><div className="font-medium">{price.gst_rate}% ({price.price_basis === 'exclusive' ? 'added on top' : 'included'})</div></div>
             <div><div className="text-xs text-neutral-500">SAC</div><div className="font-medium font-mono">{price.sac}</div></div>
             <div><div className="text-xs text-neutral-500">Fallback by tier</div><div className="font-medium">
-              {['low', 'medium', 'high'].map((t) => `${t} ${multiplierText(cat.data.tier_fallback?.[t])}`).join(' · ')}
+              {TIERS.map((t) => `${t} ${multiplierText(cat.data.tier_fallback?.[t])}`).join(' · ')}
             </div></div>
             <div><div className="text-xs text-neutral-500">Unclassified model</div><div className="font-medium">{cat.data.unclassified_tier} tier</div></div>
           </div>

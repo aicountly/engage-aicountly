@@ -20,7 +20,7 @@ namespace App\Services\Tokens;
  *
  *   1. an active rate for this exact (provider, model)
  *   2. an active rate for this provider with no model (its default)
- *   3. the fallback for the model's Console tier — low 1x, medium 10x, high 25x
+ *   3. the fallback for the model's Console tier — low 0.1x, medium 1x, high 2.5x, ultra 10x
  *   4. the fallback for the unclassified tier (medium), which is ALSO a warning
  *
  * Step 4 is deliberately not free and not a refusal. Charging nothing would make an
@@ -49,7 +49,7 @@ final class TokenRateCard
 
     /**
      * @param list<array{provider_code:string, model_key:?string, multiplier_bp:int|string}> $rateRows active rates
-     * @param array<string,int|string> $tierFallback e.g. ['low' => 10000, 'medium' => 100000, 'high' => 250000]
+     * @param array<string,int|string> $tierFallback e.g. ['low' => 1000, 'medium' => 10000, 'high' => 25000, 'ultra' => 100000]
      */
     public static function fromRows(array $rateRows, array $tierFallback, string $unclassifiedTier = 'medium'): self
     {
@@ -77,7 +77,7 @@ final class TokenRateCard
      * `source` is part of the answer rather than a detail, because "what rate was I charged and
      * why" is the first question anyone asks about a bill. Pulse stores it on the ledger entry.
      *
-     * @param ?string $tier the model's Console tier: low | medium | high, or null if unclassified
+     * @param ?string $tier the model's Console tier: low | medium | high | ultra, or null if unclassified
      * @return array{multiplier_bp:int, source:string, warning:?string}
      */
     public function resolve(string $provider, string $model, ?string $tier): array
@@ -103,7 +103,7 @@ final class TokenRateCard
 
         // Nobody has priced this model and nobody has classified it either.
         $fallbackTier = $this->unclassifiedTier;
-        $bp = $this->tierFallback[$fallbackTier] ?? (self::ONE_X * 10);
+        $bp = $this->tierFallback[$fallbackTier] ?? self::ONE_X;
 
         return [
             'multiplier_bp' => $bp,
@@ -118,7 +118,9 @@ final class TokenRateCard
      *
      * Rounds half up on the final figure only. The founder's decision is a FLAT count — input and
      * output are added first and weighted once — so a call's charge never depends on the
-     * input/output split, and the sum of per-call charges equals the charge on the summed tokens.
+     * input/output split. Each call is rounded to a whole credit, so at a fractional rate (0.1x, 2.5x)
+     * the sum of per-call charges can differ from the charge on the summed tokens by up to half a
+     * credit a call; what is billed is always the per-call figure, the one on the ledger.
      */
     public function billable(int $inputTokens, int $outputTokens, int $multiplierBp): int
     {
@@ -130,7 +132,7 @@ final class TokenRateCard
         return intdiv($raw * $multiplierBp + (self::ONE_X >> 1), self::ONE_X);
     }
 
-    /** What a multiplier reads as to a human: 10000 => "1x", 250000 => "25x", 15000 => "1.5x". */
+    /** What a multiplier reads as to a human: 1000 => "0.1x", 10000 => "1x", 25000 => "2.5x". */
     public static function describe(int $multiplierBp): string
     {
         if ($multiplierBp % self::ONE_X === 0) {

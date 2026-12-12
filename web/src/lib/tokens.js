@@ -8,7 +8,7 @@ export const RATE_TONES = { draft: 'warning', active: 'success', retired: 'neutr
 
 export const ONE_X = 10000
 
-/** 250000 → "25x", 15000 → "1.5x". Mirrors TokenRateCard::describe so both sides read alike. */
+/** 25000 → "2.5x", 1000 → "0.1x". Mirrors TokenRateCard::describe so both sides read alike. */
 export function multiplierText(bp) {
   if (bp === null || bp === undefined || bp === '') return ''
   const n = Number(bp)
@@ -17,7 +17,7 @@ export function multiplierText(bp) {
   return `${String(Number((n / ONE_X).toFixed(4)))}x`
 }
 
-/** "25" → 250000. Staff type a multiplier; the API stores basis points. */
+/** "2.5" → 25000. Staff type a multiplier; the API stores basis points. */
 export function bpFromMultiplier(value) {
   const n = Number(value)
   return Number.isFinite(n) ? Math.round(n * ONE_X) : null
@@ -33,7 +33,12 @@ export function sourceText(source) {
   return source
 }
 
-export const TIER_LABELS = { low: 'Low — economical', medium: 'Medium — general purpose', high: 'High — frontier / reasoning' }
+/** Console's tiers, cheapest first, with what each weighs unless Pricing & fallbacks says otherwise. */
+export const TIERS = ['low', 'medium', 'high', 'ultra']
+export const TIER_DEFAULT_BP = { low: 1000, medium: 10000, high: 25000, ultra: 100000 }
+export const TIER_LABELS = {
+  low: 'Low — economical', medium: 'Medium — general purpose', high: 'High — frontier / reasoning', ultra: 'Ultra — the largest models',
+}
 
 /** Rupees from paise, for display only. */
 export function rupees(paise) {

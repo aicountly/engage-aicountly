@@ -29,7 +29,8 @@ class TokenRateService
     public const SETTING_TIERS = 'token_tier_fallback_bp';
     public const SETTING_UNCLASSIFIED = 'token_unclassified_tier';
 
-    private const DEFAULT_TIERS = ['low' => 10000, 'medium' => 100000, 'high' => 250000];
+    /** What each Console tier weighs (since migration 2026-12-12-000100): 0.1x, 1x, 2.5x and 10x. */
+    private const DEFAULT_TIERS = ['low' => 1000, 'medium' => 10000, 'high' => 25000, 'ultra' => 100000];
 
     public function __construct(private ?BaseConnection $db = null)
     {
@@ -92,7 +93,7 @@ class TokenRateService
             $tier = strtolower((string) $tier);
             // A tier someone has emptied or typed badly falls back to its seeded value rather
             // than to 0, because a 0 would make that tier free and nothing would say so.
-            $out[$tier] = (int) $bp > 0 ? (int) $bp : (self::DEFAULT_TIERS[$tier] ?? 100000);
+            $out[$tier] = (int) $bp > 0 ? (int) $bp : (self::DEFAULT_TIERS[$tier] ?? self::DEFAULT_TIERS['medium']);
         }
 
         return $out + self::DEFAULT_TIERS;
@@ -325,7 +326,7 @@ class TokenRateService
         }
         if (array_key_exists('tier_fallback_bp', $in) && is_array($in['tier_fallback_bp'])) {
             $tiers = [];
-            foreach (['low', 'medium', 'high'] as $tier) {
+            foreach (array_keys(self::DEFAULT_TIERS) as $tier) {
                 if (! array_key_exists($tier, $in['tier_fallback_bp'])) {
                     continue;
                 }
@@ -344,8 +345,8 @@ class TokenRateService
         }
         if (array_key_exists('unclassified_tier', $in)) {
             $t = strtolower(trim((string) $in['unclassified_tier']));
-            if (! in_array($t, ['low', 'medium', 'high'], true)) {
-                $errors['unclassified_tier'] = 'low, medium or high.';
+            if (! isset(self::DEFAULT_TIERS[$t])) {
+                $errors['unclassified_tier'] = 'low, medium, high or ultra.';
             } else {
                 $s->setSetting(self::SETTING_UNCLASSIFIED, $t, $userId);
                 $changed['unclassified_tier'] = $t;
@@ -426,7 +427,7 @@ class TokenRateService
             $errors['model_key'] = 'The model id as Console holds it, or blank for every model of this provider.';
         }
 
-        // Accept either a human multiplier ("25" or "1.5") or raw basis points, because a rate
+        // Accept either a human multiplier ("2.5" or "0.1") or raw basis points, because a rate
         // card screen types the first and an import sends the second.
         $bp = null;
         if (isset($in['multiplier_bp']) && $in['multiplier_bp'] !== '') {
@@ -436,7 +437,7 @@ class TokenRateService
             $bp = (int) round($m * TokenRateCard::ONE_X);
         }
         if ($bp === null) {
-            $errors['multiplier'] = 'How many times a token counts, e.g. 1, 10 or 25.';
+            $errors['multiplier'] = 'How many times a token counts, e.g. 0.1, 1 or 2.5.';
         } elseif ($bp < 0 || $bp > 10000000) {
             $errors['multiplier'] = 'Between 0 and 1000.';
         }

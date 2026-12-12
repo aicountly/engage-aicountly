@@ -31,7 +31,7 @@ final class TokenRatePusherTest extends CIUnitTestCase
 
             public function tierFallback(): array
             {
-                return ['low' => 10000, 'medium' => 100000, 'high' => 250000];
+                return ['low' => 1000, 'medium' => 10000, 'high' => 25000, 'ultra' => 100000];
             }
 
             public function unclassifiedTier(): string
@@ -123,7 +123,7 @@ final class TokenRatePusherTest extends CIUnitTestCase
     {
         $card = (new TokenRatePusher(null, $this->rates([], []), $this->catalogue(true)))->card();
 
-        $this->assertSame(100000, $card['fallback_bp'], 'medium, 10x — never free');
+        $this->assertSame(10000, $card['fallback_bp'], 'medium, 1x — never free');
         $this->assertGreaterThan(0, $card['fallback_bp']);
     }
 }
