@@ -13,7 +13,7 @@ use CodeIgniter\Test\CIUnitTestCase;
  */
 final class TokenRateCardTest extends CIUnitTestCase
 {
-    private const TIERS = ['low' => 10000, 'medium' => 100000, 'high' => 250000];
+    private const TIERS = ['low' => 1000, 'medium' => 10000, 'high' => 25000, 'ultra' => 100000];
 
     private function card(array $rates = []): TokenRateCard
     {
@@ -39,17 +39,33 @@ final class TokenRateCardTest extends CIUnitTestCase
     {
         $r = $this->card()->resolve('google', 'gemini-3-pro', 'high');
 
-        $this->assertSame(250000, $r['multiplier_bp'], 'high tier is 25x');
+        $this->assertSame(25000, $r['multiplier_bp'], 'high tier is 2.5x');
         $this->assertSame('tier:high', $r['source']);
         $this->assertNotNull($r['warning'], 'a model nobody has priced is never charged silently');
         $this->assertStringContainsString('gemini-3-pro', $r['warning']);
+    }
+
+    /** 10,000 tokens on one model of each tier, as a customer is charged them. */
+    public function testWhatEachTierCosts(): void
+    {
+        $card = $this->card();
+        $charged = [];
+        foreach (['gpt-6-mini' => 'low', 'gpt-6-luna' => 'medium', 'claude-opus-5-5' => 'high', 'claude-fable-5-2' => 'ultra'] as $model => $tier) {
+            $r = $card->resolve('any', $model, $tier);
+            $this->assertSame("tier:{$tier}", $r['source']);
+            $charged[$tier] = [TokenRateCard::describe($r['multiplier_bp']), $card->billable(8000, 2000, $r['multiplier_bp'])];
+        }
+
+        $this->assertSame([
+            'low' => ['0.1x', 1000], 'medium' => ['1x', 10000], 'high' => ['2.5x', 25000], 'ultra' => ['10x', 100000],
+        ], $charged);
     }
 
     public function testAnUnclassifiedModelIsChargedAtMediumAndWarns(): void
     {
         $r = $this->card()->resolve('newvendor', 'mystery-1', null);
 
-        $this->assertSame(100000, $r['multiplier_bp'], 'medium, not free and not a refusal');
+        $this->assertSame(10000, $r['multiplier_bp'], 'medium, not free and not a refusal');
         $this->assertSame('unclassified', $r['source']);
         $this->assertNotNull($r['warning']);
     }
@@ -122,6 +138,8 @@ final class TokenRateCardTest extends CIUnitTestCase
 
         $this->assertSame(2, $card->billable(1, 0, 15000), '1 token at 1.5x rounds to 2');
         $this->assertSame(3, $card->billable(2, 0, 15000), '2 tokens at 1.5x is exactly 3');
+        $this->assertSame(123, $card->billable(1000, 234, 1000), '1,234 tokens at 0.1x is 123.4');
+        $this->assertSame([0, 1], [$card->billable(4, 0, 1000), $card->billable(5, 0, 1000)], 'a call under 5 tokens at 0.1x is less than half a credit');
     }
 
     public function testDescribeReadsTheWayStaffWroteIt(): void
@@ -129,6 +147,8 @@ final class TokenRateCardTest extends CIUnitTestCase
         $this->assertSame('1x', TokenRateCard::describe(10000));
         $this->assertSame('10x', TokenRateCard::describe(100000));
         $this->assertSame('25x', TokenRateCard::describe(250000));
+        $this->assertSame('0.1x', TokenRateCard::describe(1000));
+        $this->assertSame('2.5x', TokenRateCard::describe(25000));
         $this->assertSame('1.5x', TokenRateCard::describe(15000));
         $this->assertSame('0x', TokenRateCard::describe(0));
     }

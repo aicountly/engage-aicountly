@@ -74,7 +74,7 @@ final class TokenRatePusher
             // A rate someone set for a specific model is Engage's OWN data and must be on the
             // card whether or not Console answered. Without this, a catalogue outage would drop
             // the model's rate and Pulse would silently price it at the provider default —
-            // 25x instead of the 10x somebody deliberately set, or the other way round.
+            // 2.5x instead of the 1x somebody deliberately set, or the other way round.
             $rates[strtolower((string) $r['provider_code'] . '|' . (string) $r['model_key'])] = (int) $r['multiplier_bp'];
         }
 
@@ -83,7 +83,7 @@ final class TokenRatePusher
         return [
             'rates'               => $rates,
             'provider_defaults'   => $defaults,
-            'fallback_bp'         => (int) ($tiers[$svc->unclassifiedTier()] ?? 100000),
+            'fallback_bp'         => (int) ($tiers[$svc->unclassifiedTier()] ?? TokenRateCard::ONE_X),
             'generated_at'        => gmdate('c'),
             'models'              => count($rates),
             'catalogue_available' => $cat['ok'],

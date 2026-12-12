@@ -47,10 +47,27 @@ Most specific first (`App\Services\Tokens\TokenRateCard`):
 |---|---|---|
 | 1 | An active rate for this exact (provider, model) | `model` |
 | 2 | An active rate for this provider with no model — its default | `provider` |
-| 3 | The fallback for the model's Console tier | `tier:low` \| `tier:medium` \| `tier:high` |
+| 3 | The fallback for the model's Console tier | `tier:low` \| `tier:medium` \| `tier:high` \| `tier:ultra` |
 | 4 | The fallback for the unclassified tier | `unclassified` |
 
-Default fallbacks: **low ×1, medium ×10, high ×25**.
+Default fallbacks, with the models they are meant for:
+
+| Tier | Rate | For |
+|---|---|---|
+| low | **×0.1** | the economical models: GPT mini, Gemini Flash |
+| medium | **×1** | the general-purpose ones: Luna, Sonnet |
+| high | **×2.5** | the frontier ones: Opus |
+| ultra | **×10** | the largest: Fable, GPT Astra |
+
+Until 12 Dec 2026 they were ×1, ×10 and ×25, with no ultra. Migration `2026-12-12-000100` made every rate
+ten times lighter: the tiers, each active rate (retired and replaced, with a note naming the old one) and
+drafts. Past charges keep the rate they were made at, and balances and the price of a credit did not change.
+
+**Ultra needs this version of Engage first.** An older Engage reads `ultra` from Console as "unclassified",
+so deploy Engage before Console's migration 095, which classifies the models.
+
+A rate set for a model or its provider (steps 1 and 2) beats the tier. A provider default therefore also
+prices that provider's ultra models: give those a rate of their own.
 
 Steps 3 and 4 also raise a **warning**, shown on this screen and in Console, naming the model. A
 model nobody has priced is never charged silently.
@@ -73,9 +90,9 @@ the service:
   a second answers `409 rate_exists` and names the one in the way.
 - A rate that has left draft is never deleted.
 
-Multipliers are stored as integer **basis points of 1×** (`10000` = 1×, `250000` = 25×). Nothing
+Multipliers are stored as integer **basis points of 1×** (`10000` = 1×, `1000` = 0.1×, `25000` = 2.5×). Nothing
 that decides what a customer is charged is ever a float. The API accepts either a human multiplier
-(`"multiplier": 25`) or raw basis points (`"multiplier_bp": 250000`).
+(`"multiplier": 2.5`) or raw basis points (`"multiplier_bp": 25000`).
 
 ## 5. Price of a token
 
@@ -86,7 +103,7 @@ Held in `engage_settings`, changeable without a deploy:
 | `token_price_paise_per_1000` | `100` | ₹1.00 per 1,000 tokens, **exclusive of GST** |
 | `token_gst_rate` | `18` | Charged on the price **after** any discount (CGST s.15(3)(a)) |
 | `token_sac` | `997331` | Finance accepts `99` + four digits |
-| `token_tier_fallback_bp` | low 10000, medium 100000, high 250000 | ×1 / ×10 / ×25 |
+| `token_tier_fallback_bp` | low 1000, medium 10000, high 25000, ultra 100000 | ×0.1 / ×1 / ×2.5 / ×10 |
 | `token_unclassified_tier` | `medium` | What an unclassified model is charged at |
 
 So **₹1,000 of credit = 1,000,000 tokens**, invoiced as ₹1,000 taxable + ₹180 GST = **₹1,180
@@ -99,7 +116,8 @@ rather than weighted separately. Two consequences, both deliberate:
 
 - A call's charge never depends on how its tokens split between input and output, so identical
   total usage always costs the same.
-- Per-call charges sum exactly to the charge on the summed tokens, so a bill foots.
+- A bill is the sum of its calls. Each call is rounded to a whole credit, so at a fractional rate that sum can
+  differ from the rate on the summed tokens by up to half a credit a call.
 
 The trade is that margin moves with a workload's input/output mix, since providers price output
 several times input. That is a pricing decision, not a defect, and the multiplier per model is

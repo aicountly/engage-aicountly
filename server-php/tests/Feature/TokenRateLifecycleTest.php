@@ -49,9 +49,9 @@ final class TokenRateLifecycleTest extends LicensingTestCase
 
     public function testAMultiplierCanBeSentAsBasisPointsToo(): void
     {
-        $rate = $this->draft($this->maker(), ['multiplier' => '', 'multiplier_bp' => 250000]);
+        $rate = $this->draft($this->maker(), ['multiplier' => '', 'multiplier_bp' => 1000]);
 
-        $this->assertSame('25x', $rate['multiplier']);
+        $this->assertSame('0.1x', $rate['multiplier']);
     }
 
     public function testTheAuthorCannotApproveTheirOwnRate(): void
@@ -176,7 +176,18 @@ final class TokenRateLifecycleTest extends LicensingTestCase
         $this->assertSame(100, $d['pricing']['paise_per_1000_tokens'], 'Rs 1.00 per 1,000 tokens');
         $this->assertSame('exclusive', $d['pricing']['price_basis'], 'GST is added on top');
         $this->assertSame(100000, $d['example']['taxable_paise'], '1,000,000 tokens = Rs 1,000 before GST');
-        $this->assertEqualsCanonicalizing(['low' => 10000, 'medium' => 100000, 'high' => 250000], $d['tier_fallback']);
+        $this->assertEqualsCanonicalizing(['low' => 1000, 'medium' => 10000, 'high' => 25000, 'ultra' => 100000], $d['tier_fallback']);
+    }
+
+    public function testTheUltraTierCanBePricedAndUsedForUnclassifiedModels(): void
+    {
+        $admin = $this->staff(['super_admin'], 'rate-pricer@aicountly.org');
+
+        $res = $this->asStaff($admin, 'put', 'v1/token-rates/pricing', ['tier_fallback_bp' => ['ultra' => 120000], 'unclassified_tier' => 'ultra']);
+        $res->assertStatus(200);
+        $d = json_decode($res->getJSON(), true)['data'];
+        $this->assertEqualsCanonicalizing(['low' => 1000, 'medium' => 10000, 'high' => 25000, 'ultra' => 120000], $d['tier_fallback'], 'only what was sent changes');
+        $this->assertSame('ultra', $d['unclassified_tier']);
     }
 
     public function testPricingCanBeChangedAndAnInvalidSacIsRefused(): void

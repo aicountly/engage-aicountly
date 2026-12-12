@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import api from '../../lib/api.js'
 import Drawer from '../../components/Drawer.jsx'
 import { ErrorNote, describeError } from '../../components/LicensingBits.jsx'
-import { TIER_LABELS, multiplierText, bpFromMultiplier, rupees } from '../../lib/tokens.js'
+import { TIERS, TIER_DEFAULT_BP, TIER_LABELS, multiplierText, bpFromMultiplier, rupees } from '../../lib/tokens.js'
 
 /**
  * What tokens cost, and what an unrated model falls back to.
@@ -18,9 +18,7 @@ export default function TokenPricingForm({ open, data, onClose, onSaved }) {
     paise_per_1000_tokens: p.paise_per_1000_tokens ?? 100,
     gst_rate: p.gst_rate ?? 18,
     sac: p.sac ?? '997331',
-    low: (tiers.low ?? 10000) / 10000,
-    medium: (tiers.medium ?? 100000) / 10000,
-    high: (tiers.high ?? 250000) / 10000,
+    ...Object.fromEntries(TIERS.map((t) => [t, (tiers[t] ?? TIER_DEFAULT_BP[t]) / 10000])),
     unclassified_tier: data?.unclassified_tier || 'medium',
   })
   const [error, setError] = useState(null)
@@ -31,11 +29,7 @@ export default function TokenPricingForm({ open, data, onClose, onSaved }) {
       paise_per_1000_tokens: Number(f.paise_per_1000_tokens),
       gst_rate: Number(f.gst_rate),
       sac: String(f.sac).trim(),
-      tier_fallback_bp: {
-        low: bpFromMultiplier(f.low),
-        medium: bpFromMultiplier(f.medium),
-        high: bpFromMultiplier(f.high),
-      },
+      tier_fallback_bp: Object.fromEntries(TIERS.map((t) => [t, bpFromMultiplier(f[t])])),
       unclassified_tier: f.unclassified_tier,
     }).then((r) => r.data?.data),
     onSuccess: (d) => { setError(null); onSaved(d) },
@@ -84,8 +78,8 @@ export default function TokenPricingForm({ open, data, onClose, onSaved }) {
       <p className="mb-2 text-xs text-neutral-500">
         What a model counts as when no rate is set for it. Console gives each model its tier.
       </p>
-      <div className="grid grid-cols-3 gap-3">
-        {['low', 'medium', 'high'].map((t) => (
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {TIERS.map((t) => (
           <div key={t}>
             <div className="engage-label">{TIER_LABELS[t].split(' — ')[0]}</div>
             <input className="engage-input" type="number" min="0" step="0.1" value={f[t]} onChange={set(t)} />
@@ -96,7 +90,7 @@ export default function TokenPricingForm({ open, data, onClose, onSaved }) {
 
       <div className="mt-3"><div className="engage-label">A model Console has not classified</div>
         <select className="engage-input" value={f.unclassified_tier} onChange={set('unclassified_tier')}>
-          {['low', 'medium', 'high'].map((t) => <option key={t} value={t}>{TIER_LABELS[t]}</option>)}
+          {TIERS.map((t) => <option key={t} value={t}>{TIER_LABELS[t]}</option>)}
         </select>
       </div>
       <p className="text-xs text-neutral-500">

@@ -66,7 +66,7 @@ export default function TokenRateForm({ open, initial, onClose, onSaved }) {
       </p>
 
       <div><div className="engage-label">Counts as</div>
-        <input className="engage-input" type="number" min="0" step="0.1" value={f.multiplier} onChange={set('multiplier')} placeholder="10" />
+        <input className="engage-input" type="number" min="0" step="0.1" value={f.multiplier} onChange={set('multiplier')} placeholder="1" />
       </div>
       <p className="text-xs text-neutral-500">
         How many times each token counts against the customer&rsquo;s allowance.
